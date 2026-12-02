@@ -5,25 +5,43 @@ import { copyFile, lstat, mkdir, mkdtemp, realpath, stat } from 'node:fs/promise
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { enrichRpInspectConditions, normalizeEngineFileError, validateRpContainerFile } from './rp-inspect-ext.mjs';
 
-export const fileTools = ['generate_prototype', 'revise_prototype', 'export_prototype', 'verify_prototype', 'rp_inspect', 'rp_patch'];
-export const studioTools = ['studio_open_project', 'studio_describe', 'studio_inspect', 'studio_command', 'studio_scenario', 'studio_screenshot', 'studio_export', 'studio_merge', 'studio_history'];
+export const fileTools = [
+  'generate_prototype', 'revise_prototype', 'generate_from_image', 'sync_prototype',
+  'prototype_recipe', 'diagnose_prototype', 'runtime_info', 'export_prototype',
+  'verify_prototype', 'rp_inspect', 'rp_patch', 'axure_open', 'axure_save',
+];
+export const studioTools = [
+  'studio_open_project', 'studio_describe', 'studio_inspect', 'studio_command',
+  'studio_scenario', 'studio_screenshot', 'studio_export', 'studio_merge',
+  'studio_history', 'studio_stage', 'studio_design', 'studio_media', 'studio_operations',
+];
 export const liveOperations = ['launch', 'status', 'document', 'set_text', 'move', 'undo', 'redo', 'save', 'open'];
 
 const fileInputs = {
-  generate_prototype: [],
+  generate_prototype: ['source', 'sourcePath', 'baseRp', 'template'],
   revise_prototype: ['source', 'rp'],
+  generate_from_image: ['image', 'baseRp'],
+  sync_prototype: ['source', 'sourcePath', 'rp', 'path', 'rpFile', 'file', 'baseRp', 'baseline', 'baselinePath', 'from'],
+  prototype_recipe: [],
+  diagnose_prototype: ['source', 'baseline'],
+  runtime_info: [],
   export_prototype: [],
   verify_prototype: ['html'],
   rp_inspect: [],
   rp_patch: ['path', 'rp', 'file', 'rpFile', 'source'],
+  axure_open: ['path', 'rp', 'file', 'rpFile'],
+  axure_save: [],
 };
 const fileOutputs = {
   generate_prototype: ['output'],
   revise_prototype: ['output', 'outSource'],
+  generate_from_image: ['output', 'outSource'],
+  sync_prototype: ['output', 'outRp', 'outSource', 'outSpec', 'to'],
   export_prototype: ['output'],
   verify_prototype: ['screenshot', 'storyboard'],
+  axure_save: ['as'],
 };
-const studioInputs = ['rpPath', 'baseRpPath', 'baselinePath', 'bundleDir', 'externalSourcePath'];
+const studioInputs = ['sourcePath', 'rpPath', 'baseRpPath', 'baselinePath', 'bundleDir', 'externalSourcePath'];
 const studioOutputs = ['outPath', 'outRpPath', 'outRp1Path', 'output', 'outReportPath', 'outDir', 'targetProjectDir', 'screenshotDir', 'exportDir'];
 
 export function toolError(code, message, details) {
@@ -94,6 +112,7 @@ async function checkout(root, { source }) {
 }
 
 async function nativeFileArgs(root, name, args) {
+  if (name === 'prototype_recipe' || name === 'runtime_info') return args;
   const cwd = await workspacePath(root, args.cwd ?? args.projectDir ?? root, { existing: true });
   args.cwd = cwd;
   delete args.projectDir;
@@ -102,6 +121,9 @@ async function nativeFileArgs(root, name, args) {
     if (args.async) throw toolError('E_ARGUMENT', 'Run this operation synchronously.');
     if (args.verifyEngine && args.verifyEngine !== 'studio-html') throw toolError('E_ENGINE', 'Use the studio-html verification engine.');
     if (name === 'generate_prototype') args.verifyEngine = 'studio-html';
+  }
+  if (typeof args.spec === 'string' && !/^\s*[\[{]/.test(args.spec)) {
+    args.spec = await workspacePath(root, args.spec, { cwd, existing: true });
   }
   if (name === 'rp_patch') {
     requireFields(args, ['output']);
@@ -180,11 +202,15 @@ async function nativeLive(root, live, args) {
 
 function rpInputPathsFor(name, args) {
   const keys = {
+    generate_prototype: ['baseRp', 'template'],
     rp_inspect: ['path', 'rp', 'file', 'rpFile', 'source'],
     rp_patch: ['path', 'rp', 'file', 'rpFile', 'source'],
     revise_prototype: ['rp'],
     export_prototype: ['rp', 'source'],
     verify_prototype: ['rp'],
+    generate_from_image: ['baseRp'],
+    sync_prototype: ['rp', 'path', 'rpFile', 'file', 'baseRp'],
+    axure_open: ['path', 'rp', 'file', 'rpFile'],
     studio_merge: ['rpPath', 'baseRpPath'],
   }[name] ?? [];
   const base = args.cwd;

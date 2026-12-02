@@ -91,3 +91,56 @@ test('checks reported live capabilities with an explicit process and never falls
   assert.deepEqual(liveCalls, [{ pid: 4321, args: { op: 'status' } }]);
   assert.equal(engineCalls.length, 0);
 });
+
+test('routes the added zee-rp authoring tools through the workspace guard', async () => {
+  const { dispatch, root, engineCalls } = await fixture();
+  const source = join(root, 'home.rp1');
+  await writeFile(source, '{"language":"rp/1"}');
+
+  await dispatch('diagnose_prototype', { target: 'file', source: 'home.rp1' });
+  assert.equal(engineCalls[0].name, 'diagnose_prototype');
+  assert.equal(engineCalls[0].args.source, source);
+
+  await assert.rejects(
+    dispatch('diagnose_prototype', { target: 'file', source: join(dirname(root), 'source.rp1') }),
+    { code: 'E_WORKSPACE_PATH' },
+  );
+  assert.equal(engineCalls.length, 1);
+});
+
+test('guards image generation inputs and reserves fresh output paths', async () => {
+  const { dispatch, root, engineCalls } = await fixture();
+  const image = join(root, 'reference.png');
+  await writeFile(image, 'image');
+
+  await dispatch('generate_from_image', { target: 'file', image, output: 'from-image.rp' });
+  assert.equal(engineCalls[0].args.image, image);
+  assert.equal(engineCalls[0].args.output, join(root, 'from-image.rp'));
+  await writeFile(join(root, 'from-image.rp'), 'generated');
+
+  await assert.rejects(
+    dispatch('generate_from_image', { target: 'file', image, output: 'from-image.rp' }),
+    { code: 'E_OUTPUT_EXISTS' },
+  );
+  assert.equal(engineCalls.length, 1);
+});
+
+test('keeps RP/1 source, base project, and template inputs inside the managed workspace', async () => {
+  const { dispatch, root, engineCalls } = await fixture();
+  const source = join(root, 'home.rp1');
+  const baseRp = join(root, 'base.rp');
+  const template = join(root, 'template.rp');
+  await Promise.all([source, baseRp, template].map(path => writeFile(path, 'fixture')));
+
+  await dispatch('generate_prototype', {
+    target: 'file', source: 'home.rp1', baseRp: 'base.rp', template: 'template.rp', output: 'new.rp',
+  });
+  assert.equal(engineCalls[0].args.source, source);
+  assert.equal(engineCalls[0].args.baseRp, baseRp);
+  assert.equal(engineCalls[0].args.template, template);
+
+  await assert.rejects(dispatch('generate_prototype', {
+    target: 'file', source: join(dirname(root), 'outside.rp1'), output: 'blocked.rp',
+  }), { code: 'E_WORKSPACE_PATH' });
+  assert.equal(engineCalls.length, 1);
+});

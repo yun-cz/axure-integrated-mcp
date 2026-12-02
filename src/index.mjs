@@ -69,7 +69,7 @@ const dispatch = createDispatcher({
 });
 const server = new Server({ name: 'axure-integrated-mcp', version: '1.0.0' }, {
   capabilities: { tools: {} },
-  instructions: 'Specify target=file, target=studio or target=live. For live editing, request status and document first. For files, patch a checkout into a new output. For Studio native merge, preview before apply.',
+  instructions: 'Specify target=file, target=studio or target=live. Use prototype_recipe or diagnose_prototype for RP/1 authoring help. Keep file inputs and outputs inside the managed workspace. For live editing, request status and document first. For Studio native merge, preview before apply.',
 });
 server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
 server.setRequestHandler(CallToolRequestSchema, async request => {

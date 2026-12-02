@@ -2,7 +2,7 @@
 
 ## 项目简介
 
-`axure-integrated-mcp` 是一个面向 Axure RP 9 的一体化 Model Context Protocol（MCP）集成服务（`1.0.0`），在单一 stdio 入口中提供 **Windows Axure RP 9 桌面实时桥接（live bridge）**、**托管工作区目录守卫（workspace guardrails）**、**Studio 往返同步（round-trip sync）** 与 **分域 MCP 工具暴露层**。
+`axure-integrated-mcp` 是一个面向 Axure RP 9 的一体化 Model Context Protocol（MCP）集成服务（`1.0.0`），在单一 stdio 入口中提供 **Windows Axure RP 9 桌面实时桥接（live bridge）**、**托管工作区目录守卫（workspace guardrails）**、**Studio 往返同步（round-trip sync）**，并整合 **zee-rp 0.4.8** 的 RP/1 创作、原生文件编辑、图像还原和设计检查能力。
 
 ---
 
@@ -11,7 +11,8 @@
 - **Windows Axure RP 9 实时桌面桥接（`live`）**：通过进程内 `.NET AppDomainManager` 与本机命名管道直接连接正在运行的 `AxureRP9.exe 9.0.0.3727`，在 RP9 主 UI 线程上执行可撤销的原生编辑事务，无需键鼠模拟或抢占前台焦点。
 - **双层工作区目录守卫（Workspace Guardrails）**：Node 调度层与 C# 桌面桥层双重校验路径边界，强制所有写入落在受管工作区 `workspace/` 内；禁止覆盖原稿，通过显式签出工作副本（`axure_file_checkout`）隔离编辑，并拦截符号链接、Junction、硬链接与只读文件。
 - **Studio 往返同步（Round-Trip Sync）**：支持在 Studio 中编辑、导出原生 `.rp` 基线，并在桌面端修改后通过 `studio_merge` 先预览差异与冲突（校验 `previewHash` 与 `baseRevision`），确认无冲突后再以幂等键安全回填。
-- **原生原型与元件库工具（`file`）**：支持原型生成、增量修订、原生 `.rp` 结构与交互检查、结构化补丁写入、`.rplib` 元件库索引与元件克隆，以及无头浏览器交互回放验证。
+- **原生原型与元件库工具（`file`）**：支持范例与能力查询、原型生成、图像还原、增量修订、源码/原生文件同步、诊断、原生 `.rp` 结构与交互检查、结构化补丁写入、`.rplib` 元件库索引与元件克隆，以及无头浏览器交互回放验证。
+- **Studio 设计工具**：支持阶段规划、视觉审计与修复建议、媒体导入、操作状态查询，并保留导出和原生往返合并。
 
 ---
 
@@ -22,7 +23,7 @@ AI Client (Codex / Antigravity / MCP Host)
         │  MCP over stdio (JSON-RPC)
         ▼
 ┌──────────────────────────────────────────────────────────┐
-│  src/index.mjs  ──  MCP 工具注册与 Schema 校验层 (18 Tools) │
+│  src/index.mjs  ──  MCP 工具注册与 Schema 校验层 (29 Tools) │
 └──────────────────────────┬───────────────────────────────┘
                            ▼
 ┌──────────────────────────────────────────────────────────┐
@@ -78,8 +79,12 @@ powershell.exe -NoProfile -File .\live\Build.ps1 -Test
 | --- | --- | --- |
 | `file` | `axure_file_checkout` | 将已有 `.rp` / `.rplib` 复制到受管工作区，返回独立可编辑副本 |
 | `file` | `axure_library` | 索引 `.rplib` 元件库（`index`），或克隆库元件到新 `.rp` 文件（`clone`） |
+| `file` | `prototype_recipe` / `diagnose_prototype` / `runtime_info` | 查询创作范例、RP/1 诊断和运行时能力 |
 | `file` | `generate_prototype` | 从原型规范生成原生 `.rp` 文件并可选执行浏览器行为验收 |
+| `file` | `generate_from_image` | 从工作区内的界面截图生成可编辑原型 |
 | `file` | `revise_prototype` | 对已有原型执行增量修改并输出新版本 `.rp` |
+| `file` | `sync_prototype` | 检查、回填或合并 RP/1 源码与原生 `.rp` 的改动 |
+| `file` | `axure_open` / `axure_save` | 管理当前 MCP 文件会话，并将工作副本另存到受管工作区 |
 | `file` | `rp_inspect` | 读取原生 `.rp` 页面、元件、定位候选与交互结构 |
 | `file` | `rp_patch` | 将结构化补丁写入工作区中的新 `.rp` 文件（禁止原地覆盖） |
 | `file` | `export_prototype` | 导出可回放的原型产物 |
@@ -93,7 +98,12 @@ powershell.exe -NoProfile -File .\live\Build.ps1 -Test
 | `studio` | `studio_export` | 导出原生 `.rp` 文件及配套回填基线 |
 | `studio` | `studio_merge` | 将原生 `.rp` 修改回填到 Studio（须先 `preview` 再 `apply`） |
 | `studio` | `studio_history` | 查询 Studio 事务与快照历史 |
+| `studio` | `studio_stage` / `studio_design` | 准备设计阶段上下文，执行视觉指标、审计和修复规划 |
+| `studio` | `studio_media` | 将工作区内的媒体素材裁剪并导入 Studio |
+| `studio` | `studio_operations` | 查询或取消 Studio 长操作 |
 | `live` | `axure_live` | 实时操控 Windows RP9：`launch`、`status`、`document`、`set_text`、`move`、`undo`、`redo`、`save`、`open` |
+
+底层 `rp_command` 命令路由不对 MCP 客户端公开；通过受管文件和 Studio 工具提供常用操作，避免绕开路径边界。
 
 ### `axure_live` 标准操作流
 
