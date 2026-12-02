@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "axure_integrated": {
+      "command": "C:\\Program Files\\nodejs\\node.exe",
+      "args": [
+        "C:\\path\\to\\axure-integrated-mcp\\src\\index.mjs"
+      ],
+      "env": {
+        "AXURE_APP_RP9": "C:\\Program Files (x86)\\Axure\\Axure RP 9\\AxureRP9.exe",
+        "AXURE_INSTALL_ROOT_RP9": "C:\\Program Files (x86)\\Axure\\Axure RP 9"
+      }
+    }
+  }
+}

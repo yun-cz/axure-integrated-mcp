@@ -1,0 +1,35 @@
+{
+  "server": "Axure MCP",
+  "sourcePreserved": true,
+  "native": {
+    "file": "lexical-quiz-reviewed.rp",
+    "bytes": 16370,
+    "revisedTitle": "词法分析 · 随堂挑战",
+    "actions": [
+      "hide",
+      "toggle",
+      "link",
+      "link"
+    ]
+  },
+  "browser": {
+    "evidence": "studio-html-cdp",
+    "passed": 7,
+    "total": 7
+  },
+  "studio": {
+    "applied": true,
+    "conflicts": 1
+  },
+  "library": {
+    "name": "Default.rplib",
+    "pages": 39,
+    "widgets": 73,
+    "cloned": "Box 1",
+    "verifiedName": "元件库验收"
+  },
+  "units": {
+    "passed": 7,
+    "total": 7
+  }
+}

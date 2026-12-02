@@ -1,0 +1,9 @@
+[
+  { "action": "expect", "target": "quiz/hint", "expect": { "visible": false } },
+  { "action": "click", "target": "quiz/toggleHint" },
+  { "action": "expect", "target": "quiz/hint", "expect": { "visible": true } },
+  { "action": "click", "target": "quiz/toggleHint" },
+  { "action": "expect", "target": "quiz/hint", "expect": { "visible": false } },
+  { "action": "click", "target": "quiz/submit", "expect": { "page": "result" } },
+  { "action": "click", "target": "result/back", "expect": { "page": "quiz" } }
+]

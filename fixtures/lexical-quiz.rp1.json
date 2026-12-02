@@ -1,0 +1,38 @@
+{
+  "language": "rp/1",
+  "target": 9,
+  "theme": "enterprise-light",
+  "pages": [
+    {
+      "id": "quiz",
+      "name": "词法分析闯关",
+      "canvas": { "w": 720, "h": 460 },
+      "root": {
+        "type": "box", "id": "root", "w": 720, "h": 460,
+        "layout": "column", "padding": 30, "gap": 14,
+        "children": [
+          { "type": "label", "id": "title", "text": "词法分析闯关", "w": 600, "h": 44, "fontSize": 28 },
+          { "type": "paragraph", "id": "question", "text": "在 int count = 3; 中，哪个词是标识符？", "w": 600, "h": 42, "fontSize": 18 },
+          { "type": "paragraph", "id": "choices", "text": "A. int    B. count    C. 3", "w": 600, "h": 33, "fontSize": 16 },
+          { "type": "button", "id": "toggleHint", "text": "查看提示", "w": 180, "h": 42, "onClick": [{ "type": "toggle", "target": "hint" }] },
+          { "type": "paragraph", "id": "hint", "text": "提示：先区分关键字和标识符。", "visible": false, "w": 560, "h": 42 },
+          { "type": "button", "id": "submit", "text": "提交答案", "w": 180, "h": 42, "onClick": [{ "type": "link", "page": "result" }] }
+        ]
+      }
+    },
+    {
+      "id": "result",
+      "name": "提交反馈",
+      "canvas": { "w": 720, "h": 460 },
+      "root": {
+        "type": "box", "id": "root", "w": 720, "h": 460,
+        "layout": "column", "padding": 30, "gap": 14,
+        "children": [
+          { "type": "label", "id": "feedback", "text": "提交反馈", "w": 600, "h": 44, "fontSize": 28 },
+          { "type": "paragraph", "id": "explanation", "text": "count 是标识符，int 是关键字，3 是整数字面量。", "w": 600, "h": 42, "fontSize": 18 },
+          { "type": "button", "id": "back", "text": "返回做题", "w": 180, "h": 42, "onClick": [{ "type": "link", "page": "quiz" }] }
+        ]
+      }
+    }
+  ]
+}
