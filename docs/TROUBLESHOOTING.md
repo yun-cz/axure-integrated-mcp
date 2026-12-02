@@ -93,3 +93,13 @@
 - **现象**：从沙箱终端调用 `AppActivate(PID)` 静默返回 `False` 且不抛异常，但 UIAutomation 读取窗口正常。
 - **原因**：`AppActivate` 底层调用 `SetForegroundWindow`（失败仅返回布尔值）；Windows 前台窗口锁叠加沙箱低完整性级别跨 UIPI 限制，会阻止后台/低权限进程抢占高权限窗口焦点。
 - **解决**：`axure_live` 通过进程内命名管道直接调度 RP9 主 UI 线程，**不依赖窗口位于前台**即可完成全部读取、编辑与保存操作，无需借助 `AppActivate` 抢焦点。
+
+---
+
+## 10. 在 Axure RP 9 中点击原生 `Preview` 报 `WindowException` / `NullReferenceException`
+
+- **现象**：通过自动合成链路生成（未配置本机空白模板）的 RP 9 `.rp` 文件可以在 Axure 中正常打开、实时编辑并通过无头浏览器校验，但点击 Axure RP 9 顶部原生 `Preview` 按钮时弹窗报错 `Axure.Win32Wrapper.Windows.WindowException`，且 `lasterror.txt` 内部异常指向 `StartPreviewServer()` → `o0.LoadObjectData()` 的 `NullReferenceException`。
+- **原因**：空白工程自动合成器默认将 `Axure:HtmlPrototypeGeneratorConfiguration` 记录写入了 0 个字段；所有 Axure RP 9 安装在启动原生预览服务器时都会反序列化该记录中的 22 项 HTML 预览默认配置字段，空对象会直接触发空引用异常。
+- **解决**：
+  - `axure-integrated-mcp` 已在启动层（`src/rp9-preview-template.mjs`）自动处理：当用户未显式配置 `AXURE_BLANK_TEMPLATE_RP9` / `AXURE_BLANK_TEMPLATE` 且本机无已有 RP 9 空白模板时，自动在受管 `.scratch` 目录生成补齐全部 22 项原生配置字段的 RP 9 空白模板并挂接；不覆盖用户自备模板，也不改动 RP 11 文件。
+  - 若升级前已有旧 `.rp` 文件触发此问题，重启 MCP Server 后重新生成或通过 `patchRp9HtmlPreviewConfig` 补齐即可。

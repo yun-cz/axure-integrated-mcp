@@ -9,6 +9,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { createDispatcher, fileTools, studioTools, liveOperations, result, toolError } from './dispatch.mjs';
 import { callLive, launchLive } from './live.mjs';
+import { ensureRp9PreviewTemplate } from './rp9-preview-template.mjs';
 
 const project = fileURLToPath(new URL('..', import.meta.url));
 const root = resolve(process.env.AXURE_MCP_WORKSPACE ?? join(project, 'workspace'));
@@ -24,6 +25,8 @@ process.env.TMPDIR = scratch;
 
 const require = createRequire(import.meta.url);
 const engineDir = dirname(require.resolve('zee-rp/package.json'));
+// Populate empty synthesized RP9 HTML preview config so Axure RP 9 native Preview does not throw NRE.
+await ensureRp9PreviewTemplate(scratch, engineDir);
 const { callCommandTool, listMcpTools, validateInput } = await import(pathToFileURL(join(engineDir, 'scripts', 'mcp-tools.mjs')));
 
 function adaptSchema(schema, target) {

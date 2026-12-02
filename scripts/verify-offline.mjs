@@ -3,13 +3,18 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
+const require = createRequire(import.meta.url);
+const engineDir = dirname(require.resolve('zee-rp/package.json'));
+const { readRecords } = await import(pathToFileURL(join(engineDir, 'scripts', 'rp-records.mjs')));
+const { parsePayload, field } = await import(pathToFileURL(join(engineDir, 'scripts', 'parse-payload.mjs')));
 const work = await mkdtemp(join(tmpdir(), 'axure-mcp-acceptance-'));
 const spec = JSON.parse(await readFile(join(repo, 'fixtures', 'lexical-quiz.rp1.json'), 'utf8'));
 const steps = JSON.parse(await readFile(join(repo, 'fixtures', 'lexical-quiz.steps.json'), 'utf8'));
@@ -70,6 +75,16 @@ async function fileHash(path) {
   return createHash('sha256').update(await readFile(path)).digest('hex');
 }
 
+async function assertRp9PreviewConfigReady(path) {
+  const records = readRecords(await readFile(path));
+  const record = records.find(item => item.className === 'Axure:HtmlPrototypeGeneratorConfiguration');
+  assert(record, `Missing HtmlPrototypeGeneratorConfiguration in ${path}`);
+  const body = parsePayload(record).objects.get(1).body;
+  assert(body.entries.length >= 22, `Incomplete HtmlPrototypeGeneratorConfiguration (${body.entries.length}) in ${path}`);
+  assert.equal(field(body, 'destination-folder')?.text, '');
+  assert.equal(field(body, 'generate-all-pages')?.text, 'True');
+}
+
 async function verifyRoundtrip(sourcePath) {
   const projectDir = join(work, 'studio');
   const baselineRp = join(work, 'studio-baseline.rp');
@@ -77,6 +92,7 @@ async function verifyRoundtrip(sourcePath) {
   await tool('studio_open_project', 'studio', { projectDir, sourcePath });
   try {
     await tool('studio_export', 'studio', { projectDir, format: 'rp', outRpPath: baselineRp });
+    await assertRp9PreviewConfigReady(baselineRp);
     const baselineHash = await fileHash(baselineRp);
     const baselinePath = `${baselineRp}.baseline.json`;
     assert((await stat(baselinePath)).isFile());
@@ -124,6 +140,7 @@ try {
   const revised = join(work, 'lexical-quiz-reviewed.rp');
   const revisedTitle = '词法分析 · 随堂挑战';
   const generated = await tool('generate_prototype', 'file', { spec, output: original, cwd: work, includeImage: false });
+  await assertRp9PreviewConfigReady(original);
   const originalHash = await fileHash(original);
   const edit = await tool('revise_prototype', 'file', {
     source: generated.source, rp: original, output: revised, operations: [
