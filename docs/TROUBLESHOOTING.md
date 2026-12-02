@@ -103,3 +103,15 @@
 - **解决**：
   - `axure-integrated-mcp` 已在启动层（`src/rp9-preview-template.mjs`）自动处理：当用户未显式配置 `AXURE_BLANK_TEMPLATE_RP9` / `AXURE_BLANK_TEMPLATE` 且本机无已有 RP 9 空白模板时，自动在受管 `.scratch` 目录生成补齐全部 22 项原生配置字段的 RP 9 空白模板并挂接；不覆盖用户自备模板，也不改动 RP 11 文件。
   - 若升级前已有旧 `.rp` 文件触发此问题，重启 MCP Server 后重新生成或通过 `patchRp9HtmlPreviewConfig` 补齐即可。
+
+---
+
+## 11. 读取 `GettingStarted.rp` 或损坏 `.rp` 文件失败（`E_UNSUPPORTED_RP_FORMAT` / `E_FILE_CORRUPT`）
+
+- **现象**：Axure RP 9 安装目录 `DefaultSettings\Training\` 中，`RP9 Tour.rp` 可被 `rp_inspect` 正常读取，但同目录的 `GettingStarted.rp` 无法解析；或者向工具传入非 Axure 容器 / 损坏的 `.rp` 文件时报错。
+- **原因**：
+  - 原生文件引擎仅支持新版容器格式（文件头魔数 `ac ef`，Axure RP 9 / RP 11）。
+  - `GettingStarted.rp` 实际采用旧版 Axure RP 7 的 ZIP 封装（文件头魔数 `50 4b`，内含 `7.0.0.3159.version`），与 RP 9 / RP 11 容器格式不同。
+- **解决**：
+  - 当前版本已明确拆分错误码与主消息：旧版 ZIP 返回 `E_UNSUPPORTED_RP_FORMAT`（附带检测到的版本号与处理建议），不支持的原生版本（如 RP 10）返回 `E_UNSUPPORTED_RP_VERSION`，损坏或纯文本伪 `.rp` 返回 `E_FILE_CORRUPT`，不再误报为 `E_TOOL_INPUT` 参数错误。
+  - 如需读取旧版 RP 7/8 原型，请在 Axure RP 9 中通过 `File -> Open` 打开后执行 `File -> Save As` 另存为 RP 9 格式（确认新文件头为 `ac ef 09 00`），再调用 `axure_file_checkout` 签出到工作区读取。

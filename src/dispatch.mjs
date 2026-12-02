@@ -3,6 +3,7 @@
 import { constants } from 'node:fs';
 import { copyFile, lstat, mkdir, mkdtemp, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { enrichRpInspectConditions, normalizeEngineFileError, validateRpContainerFile } from './rp-inspect-ext.mjs';
 
 export const fileTools = ['generate_prototype', 'revise_prototype', 'export_prototype', 'verify_prototype', 'rp_inspect', 'rp_patch'];
 export const studioTools = ['studio_open_project', 'studio_describe', 'studio_inspect', 'studio_command', 'studio_scenario', 'studio_screenshot', 'studio_export', 'studio_merge', 'studio_history'];
@@ -25,8 +26,8 @@ const fileOutputs = {
 const studioInputs = ['rpPath', 'baseRpPath', 'baselinePath', 'bundleDir', 'externalSourcePath'];
 const studioOutputs = ['outPath', 'outRpPath', 'outRp1Path', 'output', 'outReportPath', 'outDir', 'targetProjectDir', 'screenshotDir', 'exportDir'];
 
-export function toolError(code, message) {
-  return Object.assign(new Error(message), { code });
+export function toolError(code, message, details) {
+  return Object.assign(new Error(message), { code, ...(details ? { details } : {}) });
 }
 
 export function result(value, isError = false) {
@@ -177,7 +178,25 @@ async function nativeLive(root, live, args) {
   return live(pid, request);
 }
 
-export function createDispatcher({ root, engine, live, launchLive }) {
+function rpInputPathsFor(name, args) {
+  const keys = {
+    rp_inspect: ['path', 'rp', 'file', 'rpFile', 'source'],
+    rp_patch: ['path', 'rp', 'file', 'rpFile', 'source'],
+    revise_prototype: ['rp'],
+    export_prototype: ['rp', 'source'],
+    verify_prototype: ['rp'],
+    studio_merge: ['rpPath', 'baseRpPath'],
+  }[name] ?? [];
+  const base = args.cwd;
+  const out = [];
+  for (const key of keys) {
+    const val = args[key];
+    if (typeof val === 'string' && val.trim()) out.push(base ? resolve(base, val) : val);
+  }
+  return out;
+}
+
+export function createDispatcher({ root, engine, live, launchLive, engineDir }) {
   const canonicalRoot = mkdir(root, { recursive: true }).then(() => realpath(root));
   return async (name, { target, widgetTarget, ...args } = {}) => {
     const directory = await canonicalRoot;
@@ -199,16 +218,24 @@ export function createDispatcher({ root, engine, live, launchLive }) {
         const flags = ['--json'];
         if (args.folder) flags.push('--folder', args.folder);
         if (args.limit) flags.push('--limit', String(args.limit));
-        return engine('rp_command', { action: 'run', command: 'index-library', args: [source, ...flags], cwd: directory });
+        return normalizeEngineFileError(await engine('rp_command', { action: 'run', command: 'index-library', args: [source, ...flags], cwd: directory }));
       }
       requireFields(args, ['path', 'output', 'sourcePage', 'targetPage', 'name']);
       const path = await workspacePath(directory, args.path, { existing: true });
+      if (engineDir) await validateRpContainerFile(path, toolError);
       const output = await workspacePath(directory, args.output, { fresh: true });
       const flags = args.widget ? ['--source-widget', args.widget] : [];
-      return engine('rp_command', { action: 'run', command: 'clone-library-widget', args: [source, path, output, args.sourcePage, args.targetPage, args.name, ...flags], session: false, cwd: directory });
+      return normalizeEngineFileError(await engine('rp_command', { action: 'run', command: 'clone-library-widget', args: [source, path, output, args.sourcePage, args.targetPage, args.name, ...flags], session: false, cwd: directory }));
     }
     const adapted = await (target === 'file' ? nativeFileArgs(directory, name, args) : nativeStudioArgs(directory, name, args));
-    const response = await engine(name, adapted);
+    const rpInputs = rpInputPathsFor(name, adapted);
+    if (engineDir) {
+      for (const candidate of rpInputs) await validateRpContainerFile(candidate, toolError);
+    }
+    let response = normalizeEngineFileError(await engine(name, adapted));
+    if (name === 'rp_inspect' && engineDir && !response?.isError) {
+      response = await enrichRpInspectConditions(response, engineDir, rpInputs[0]);
+    }
     return { ...response, structuredContent: { ...response.structuredContent, targetMode: target } };
   };
 }

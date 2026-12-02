@@ -65,6 +65,7 @@ tools.push(
 const dispatch = createDispatcher({
   root, engine: callCommandTool, live: callLive,
   launchLive: workRoot => launchLive(workRoot, desktopEnvironment),
+  engineDir,
 });
 const server = new Server({ name: 'axure-integrated-mcp', version: '1.0.0' }, {
   capabilities: { tools: {} },
@@ -80,7 +81,7 @@ server.setRequestHandler(CallToolRequestSchema, async request => {
     validateInput(tool.inputSchema, args);
     return await dispatch(name, args);
   } catch (error) {
-    return result({ status: 'error', code: error.code ?? 'E_ARGUMENT', message: error.message }, true);
+    return result({ status: 'error', code: error.code ?? 'E_ARGUMENT', message: error.message, ...(error.details ?? {}) }, true);
   }
 });
 await server.connect(new StdioServerTransport());

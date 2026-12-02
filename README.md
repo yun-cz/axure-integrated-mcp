@@ -102,6 +102,15 @@ powershell.exe -NoProfile -File .\live\Build.ps1 -Test
 3. 调用 `{"target":"live","op":"open","pid":<PID>,"path":"<workspace内.rp路径>"}` 打开工作副本，随后通过 `document` 获取最新 `documentId`、`pageId` 与 `widgetId`。
 4. 执行 `set_text`（单行、单文本段、无行内链接，≤ 2,000 字符）或 `move` 后重新读回确认；需要落盘时调用 `save`。
 
+### 原生文件格式范围与 `rp_inspect` 读取约定
+
+- **支持的 `.rp` 封装格式与版本**：
+  - 原生文件读写（`rp_inspect` / `rp_patch` 等）：仅支持新版原生容器格式（文件头魔数 `ac ef`，LZ4 Manifest + gzip 记录流）的 **Axure RP 9**（`ac ef 09 00`）与 **Axure RP 11**（`ac ef 0b 00`），以及 `.rplib` 元件库。
+  - 桌面实时桥接（`axure_live`）：仅支持 **Windows Axure RP 9.0.0.3727**。
+  - **不支持直接读取**：旧版 ZIP 封装的 **Axure RP 7 / RP 8**（文件头魔数 `50 4b`，如 RP 9 安装目录 `DefaultSettings\Training\GettingStarted.rp` 实际为 RP `7.0.0.3159` 教程稿）以及 **Axure RP 10**（`ac ef 0a 00`）。旧版 RP 7/8 文件需先在 Axure RP 9 中通过 `File -> Open` 打开并执行 `File -> Save As` 另存为 RP 9 容器格式后再签出读取。
+- **交互条件读取（`rp_inspect`）**：在 `interactions`、`widget`、`interaction-lint` 视图中，每条用例在保留原有 `hasCondition` 与 `conditionHash` 的基础上，额外返回 `conditionStatus`（`none` / `parsed` / `partial` / `unsupported`）、可读表达式 `conditionExpression` 及结构化谓词 `conditionPredicate`；遇到暂未支持的表达式节点时保留 `conditionHash` 并返回降级状态。
+- **文件/格式错误码区分**：明确区分参数校验错误（`E_ARGUMENT` / `E_TOOL_INPUT`）与文件解析/格式错误——旧版 ZIP 返回 `E_UNSUPPORTED_RP_FORMAT`、不支持的原生版本返回 `E_UNSUPPORTED_RP_VERSION`、损坏或非 Axure 文件返回 `E_FILE_CORRUPT`。
+
 ---
 
 ## 配置
