@@ -152,7 +152,7 @@ node scripts/verify-offline.mjs
 node scripts/verify-live.mjs <PID>
 ```
 
-验收样例位于 `fixtures/`，完整实测记录见 [artifacts/acceptance.md](artifacts/acceptance.md)。
+验收样例位于 `fixtures/`，完整实测记录见 [artifacts/acceptance.md](artifacts/acceptance.md)，常见问题与排障经验见 [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)。
 
 ---
 
